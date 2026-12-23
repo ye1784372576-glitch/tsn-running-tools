@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence
+from track_log import logger
 from track_geo import CoordinateSystem, WGS84, haversine_distance, normalize_points
 
 class InsufficientTrackError(ValueError):
@@ -82,7 +83,7 @@ def clean_track(points: Sequence[Sequence[float]], options: Optional[CleanOption
     if not normalized:
         result.notes.append('输入轨迹为空')
         if strict:
-            raise InsufficientTrackError('轨迹为空，无法分析轨迹')
+            raise InsufficientTrackError('轨迹为空，无法生成跑步数据')
         return result
     if len(normalized) < options.min_points:
         result.notes.append(f'输入点数不足: {len(normalized)}')
@@ -101,4 +102,5 @@ def clean_track(points: Sequence[Sequence[float]], options: Optional[CleanOption
     result.points = despiked
     if result.removed:
         result.notes.append(f'清洗剔除 {result.removed_count} 点: {result.removed_reason_counts()}')
+        logger.info(f'轨迹清洗：原始 {len(normalized)} 点 -> {len(despiked)} 点，剔除 {result.removed_count} 点')
     return result

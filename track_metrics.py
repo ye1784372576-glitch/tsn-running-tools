@@ -1,8 +1,13 @@
 from __future__ import annotations
 import math
+import random
 from dataclasses import dataclass
-from typing import List, Sequence
+from typing import List, Optional, Sequence
 from track_geo import haversine_distance
+STRIDE_BASE_M = 0.6
+STRIDE_SLOPE_S = 0.14
+STRIDE_MIN_M = 0.55
+STRIDE_MAX_M = 1.55
 
 @dataclass
 class TrackMetrics:
@@ -43,7 +48,12 @@ def pace_seconds_per_km(distance_m: float, elapsed_s: float) -> float:
     return elapsed_s / (distance_m / 1000.0)
 
 def format_pace(seconds_per_km: float) -> str:
+    """真机格式：分钟两位补零，即 MM'SS"。
 
+    实测 15 条记录：正常 9 条全部是 04'56"~12'02" 两位分钟；
+    失败 6 条全部是 5'21"/5'48"/6'29"/9'4"/9'12" 单位数。
+    原实现 f'{minutes}\'{seconds}"' 不补零，会产生单位数格式。
+    """
     if seconds_per_km <= 0 or math.isnan(seconds_per_km) or math.isinf(seconds_per_km):
         return "00'00\""
     total = int(round(seconds_per_km))
@@ -57,3 +67,22 @@ def compute_metrics(points: Sequence[Sequence[float]], timestamps_ms: Sequence[f
     avg_speed = distance / elapsed if elapsed > 0 else 0.0
     pace = pace_seconds_per_km(distance, elapsed)
     return TrackMetrics(distance_m=distance, elapsed_s=elapsed, point_count=len(points), avg_speed_mps=avg_speed, pace_s_per_km=pace, pace_str=format_pace(pace))
+
+def stride_for_speed(speed_mps: float, rng: Optional[random.Random]=None, jitter: float=0.0) -> float:
+    speed = max(0.0, float(speed_mps))
+    stride = STRIDE_BASE_M + STRIDE_SLOPE_S * speed
+    if jitter > 0 and rng is not None:
+        stride *= 1.0 + rng.uniform(-jitter, jitter)
+    return min(STRIDE_MAX_M, max(STRIDE_MIN_M, stride))
+
+def steps_for_interval(distance_m: float, speed_mps: float, rng: Optional[random.Random]=None, jitter: float=0.0) -> float:
+    stride = stride_for_speed(speed_mps, rng=rng, jitter=jitter)
+    if stride <= 0:
+        return 0.0
+    return max(0.0, distance_m) / stride
+
+def cadence_spm(speed_mps: float) -> float:
+    stride = stride_for_speed(speed_mps)
+    if stride <= 0:
+        return 0.0
+    return speed_mps / stride * 60.0
