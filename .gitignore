@@ -1,0 +1,12 @@
+*
+!/.gitignore
+!/LICENSE
+!/NOTICE
+!/POLYFORM.txt
+!/README.md
+!/analyze.py
+!/track_clean.py
+!/track_metrics.py
+!/track_geo.py
+!/test_offline.py
+!/demo.csv
